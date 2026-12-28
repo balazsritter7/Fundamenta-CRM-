@@ -24,8 +24,9 @@ export default async function OfferPrintPage({ params }: { params: Promise<{ id:
         <PrintButton />
       </div>
       <article className="print-sheet rounded-2xl border bg-card p-8 shadow-sm">
-        <p className="text-sm text-muted-foreground">Fundamenta Lakáskassza · tanácsadói ajánlat</p>
-        <h1 className="mt-2 font-display text-3xl">{offer.title}</h1>
+        <div className="mb-5 h-1.5 rounded-full bg-primary" />
+        <p className="text-sm font-medium text-primary">Fundamenta Lakáskassza · tanácsadói ajánlat</p>
+        <h1 className="mt-2 font-display text-3xl text-foreground">{offer.title}</h1>
         <p className="mt-2 text-sm">{formatLongDate(offer.createdAt)}</p>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <p><strong>Ügyfél:</strong> {offer.contact.name}</p>

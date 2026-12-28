@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 export const metadata = { title: "Naptár" };
 
 const KIND_TONE: Record<string, string> = {
-  talalkozo: "bg-emerald-100 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100",
+  talalkozo: "bg-[#fdf2f2] text-[#b91818] dark:bg-[#3a2222] dark:text-[#fee2e2]",
   konzultacio: "bg-sky-100 text-sky-950 dark:bg-sky-950 dark:text-sky-100",
   emlekezteto: "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100",
   jogszabaly: "bg-violet-100 text-violet-950 dark:bg-violet-950 dark:text-violet-100",

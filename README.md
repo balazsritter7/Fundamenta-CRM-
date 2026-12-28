@@ -50,7 +50,7 @@ Opcionális környezeti változók (a közzétett apphoz App Secrets):
 
 Ha egyik sincs megadva, a levél `szimulált` státusszal naplózódik, a folyamat ettől végigvihető.
 
-Lejárt, e-mailes emlékeztetők: `POST /api/reminders/dispatch`.
+Lejárt, e-mailes emlékeztetők: `POST /api/reminders/dispatch`. A hívás a bejelentkezett nézőhöz kötött.
 
 ## Hasznos parancsok
 

@@ -3,6 +3,7 @@
 import { addDays, todayInput } from "@/lib/format";
 import { logActivity } from "@/lib/activity";
 import { deliverEmail } from "@/lib/mail";
+import { personalizeLetter } from "@/lib/personalize-email";
 import { fillTemplate } from "@/lib/templates";
 import { placeholderValues } from "@/lib/placeholders";
 import { prisma } from "@/lib/prisma";
@@ -96,6 +97,90 @@ export async function sendEmail(formData: FormData) {
 
   refreshCrm();
   return { id: message.id, status: delivery.status };
+}
+
+export async function sendGroupEmails(formData: FormData) {
+  const ctx = await getViewContext();
+  const subject = text(formData, "subject");
+  const body = text(formData, "body");
+  const previewName = text(formData, "previewName");
+  const followUp = text(formData, "followUp") === "1";
+  if (!subject || !body) throw new Error("A tárgy és a szöveg kötelező.");
+
+  let selected: Array<{ id: string; kind: string }> = [];
+  try {
+    selected = JSON.parse(text(formData, "recipients") || "[]") as Array<{ id: string; kind: string }>;
+  } catch {
+    throw new Error("A címzettek listája érvénytelen.");
+  }
+  if (!Array.isArray(selected) || selected.length === 0) throw new Error("Jelölj ki legalább egy címzettet.");
+  if (selected.length > 50) throw new Error("Egyszerre legfeljebb 50 címzettnek küldhető levél.");
+
+  const results = [];
+  for (const item of selected) {
+    if (item.kind === "mentoralt") {
+      const mentee = ctx.mentees.find((user) => user.id === item.id);
+      if (!mentee?.email) continue;
+      const personalizedSubject = personalizeLetter(subject, previewName, mentee.name);
+      const personalizedBody = personalizeLetter(body, previewName, mentee.name);
+      const delivery = await deliverEmail({ to: mentee.email, subject: personalizedSubject, text: personalizedBody });
+      const message = await prisma.emailMessage.create({
+        data: {
+          toEmail: mentee.email,
+          toName: mentee.name,
+          subject: personalizedSubject,
+          body: personalizedBody,
+          status: delivery.status,
+          ownerId: ctx.actor.id,
+          error: delivery.error ?? "",
+        },
+      });
+      results.push({ id: message.id, status: delivery.status });
+      continue;
+    }
+
+    const contact = await prisma.contact.findUnique({ where: { id: item.id } });
+    if (!contact || !canAccessOwner(ctx, contact.ownerId) || !contact.email) continue;
+    const personalizedSubject = personalizeLetter(subject, previewName, contact.name);
+    const personalizedBody = personalizeLetter(body, previewName, contact.name);
+    const delivery = await deliverEmail({ to: contact.email, subject: personalizedSubject, text: personalizedBody });
+    const message = await prisma.emailMessage.create({
+      data: {
+        toEmail: contact.email,
+        toName: contact.name,
+        subject: personalizedSubject,
+        body: personalizedBody,
+        status: delivery.status,
+        contactId: contact.id,
+        ownerId: contact.ownerId,
+        error: delivery.error ?? "",
+      },
+    });
+    await logActivity({
+      kind: "email_sent",
+      body: `E-mail ${delivery.status === "szimulalt" ? "szimulálva" : delivery.status === "elkuldve" ? "elküldve" : "hibával"}: ${personalizedSubject}`,
+      userId: ctx.actor.id,
+      contactId: contact.id,
+    });
+    if (followUp) {
+      const due = addDays(todayInput(), 3);
+      await prisma.reminder.create({
+        data: {
+          title: `Utánkövetés: ${personalizedSubject}`,
+          dueAt: new Date(`${due}T12:00:00.000Z`),
+          contactId: contact.id,
+          ownerId: contact.ownerId,
+          emailNotify: true,
+          priority: "normal",
+        },
+      });
+    }
+    results.push({ id: message.id, status: delivery.status });
+  }
+
+  if (results.length === 0) throw new Error("Egyik kijelölt címzettnek sincs e-mail címe.");
+  refreshCrm();
+  return { count: results.length, status: results.every((item) => item.status === "szimulalt") ? "szimulalt" : "elkuldve" };
 }
 
 export async function saveTemplate(formData: FormData) {

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { sendEmail } from "@/actions/emails";
+import { sendEmail, sendGroupEmails } from "@/actions/emails";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +18,7 @@ export type StudioRecipient = {
   name: string;
   email: string;
   status: string;
+  statusId: string;
   goal: string;
   city: string;
   notes: string;
@@ -40,6 +41,7 @@ export type StudioOffer = {
 type Advisor = { name: string; email: string; phone: string };
 
 type Suggestion = { subject: string; body: string; source: string };
+type Exchange = { request: string; subject: string; body: string; source: string };
 
 const AI_ACTIONS = [
   { id: "draft", label: "Megírás az ügyfél adatai alapján" },
@@ -65,6 +67,10 @@ export function EmailStudio({
 }) {
   const [query, setQuery] = useState("");
   const [recipientId, setRecipientId] = useState(recipients[0]?.id ?? "");
+  const [mode, setMode] = useState<"egyeni" | "csoportos">("egyeni");
+  const [selectedIds, setSelectedIds] = useState<string[]>(recipients[0] ? [`${recipients[0].kind}:${recipients[0].id}`] : []);
+  const [limit, setLimit] = useState("");
+  const [draftName, setDraftName] = useState(recipients[0]?.name ?? "");
   const [manualEmail, setManualEmail] = useState("");
   const [offerId, setOfferId] = useState("");
   const [templateId, setTemplateId] = useState<string>(QUICK_TEMPLATES[0].id);
@@ -73,11 +79,18 @@ export function EmailStudio({
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
-  const [history, setHistory] = useState<string[]>([]);
+  const [activeRequest, setActiveRequest] = useState("");
+  const [history, setHistory] = useState<Exchange[]>([]);
 
   const recipient = recipients.find((item) => item.id === recipientId) ?? null;
   const recipientOffers = offers.filter((offer) => recipient?.kind === "ugyfel" && offer.contactId === recipient.id);
   const offer = recipientOffers.find((item) => item.id === offerId) ?? null;
+  const selectedRecipients = recipients.filter((item) => selectedIds.includes(`${item.kind}:${item.id}`));
+  const limitCount = Number(limit);
+  const sendList = mode === "csoportos"
+    ? (Number.isFinite(limitCount) && limitCount > 0 ? selectedRecipients.slice(0, Math.floor(limitCount)) : selectedRecipients)
+    : [];
+  const previewRecipient = mode === "csoportos" ? (sendList[0] ?? selectedRecipients[0] ?? null) : recipient;
   const toEmail = manualEmail.trim() || recipient?.email || "";
 
   const values = useMemo(
@@ -127,8 +140,22 @@ export function EmailStudio({
       offerTitle: nextOffer?.title,
     });
     setTemplateId(template.id);
+    setDraftName(nextRecipient?.name ?? "");
     setSubject(fill(template.subject, nextValues));
     setBody(fill(template.body, nextValues));
+  }
+
+  function recipientKey(item: StudioRecipient) {
+    return `${item.kind}:${item.id}`;
+  }
+
+  function toggleRecipient(item: StudioRecipient) {
+    const key = recipientKey(item);
+    setSelectedIds((current) => (current.includes(key) ? current.filter((id) => id !== key) : [...current, key]));
+  }
+
+  function selectWhere(predicate: (item: StudioRecipient) => boolean) {
+    setSelectedIds(recipients.filter(predicate).map(recipientKey));
   }
 
   function chooseRecipient(next: StudioRecipient) {
@@ -140,6 +167,8 @@ export function EmailStudio({
   }
 
   async function askAi(action: (typeof AI_ACTIONS)[number]["id"] | "custom") {
+    if (busy) return;
+    const requestLabel = prompt.trim() || AI_ACTIONS.find((item) => item.id === action)?.label || "Levéljavaslat";
     setBusy(true);
     try {
       const response = await fetch("/api/ai-email", {
@@ -151,13 +180,13 @@ export function EmailStudio({
           subject,
           body,
           recipient: {
-            name: recipient?.name ?? "Ügyfelünk",
-            email: toEmail,
-            kind: recipient?.kind ?? "kezi",
-            status: recipient?.status ?? "",
-            goal: recipient?.goal ?? "",
-            city: recipient?.city ?? "",
-            notes: recipient?.notes ?? "",
+            name: previewRecipient?.name ?? "Ügyfelünk",
+            email: mode === "csoportos" ? (previewRecipient?.email ?? "") : toEmail,
+            kind: previewRecipient?.kind ?? "kezi",
+            status: previewRecipient?.status ?? "",
+            goal: previewRecipient?.goal ?? "",
+            city: previewRecipient?.city ?? "",
+            notes: previewRecipient?.notes ?? "",
           },
           offer,
           advisor,
@@ -168,7 +197,12 @@ export function EmailStudio({
         throw new Error(draft.error || "Az asszisztens most nem tudott levelet írni.");
       }
       setSuggestion(draft);
-      setHistory((items) => [prompt || AI_ACTIONS.find((item) => item.id === action)?.label || "Levéljavaslat", ...items].slice(0, 4));
+      setActiveRequest(requestLabel);
+      setHistory((items) => {
+        const next = { request: requestLabel, subject: draft.subject, body: draft.body, source: draft.source };
+        if (items[0]?.request === requestLabel && items[0]?.subject === draft.subject && items[0]?.body === draft.body) return items;
+        return [next, ...items.filter((item) => item.request !== requestLabel)].slice(0, 4);
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Az asszisztens most nem elérhető.");
     } finally {
@@ -188,6 +222,15 @@ export function EmailStudio({
           className="grid gap-4"
           action={async (formData) => {
             try {
+              if (mode === "csoportos") {
+                const result = await sendGroupEmails(formData);
+                toast.success(
+                  result.status === "szimulalt"
+                    ? `${result.count} levél rögzítve, a kézbesítés szimulált.`
+                    : `${result.count} levél elküldve.`,
+                );
+                return;
+              }
               const result = await sendEmail(formData);
               toast.success(result.status === "szimulalt" ? "E-mail rögzítve, a kézbesítés szimulált." : "E-mail elküldve.");
             } catch (error) {
@@ -201,6 +244,56 @@ export function EmailStudio({
           <input type="hidden" name="toEmail" value={toEmail} />
           <input type="hidden" name="subject" value={subject} />
           <input type="hidden" name="body" value={body} />
+          <input type="hidden" name="previewName" value={draftName} />
+          <input
+            type="hidden"
+            name="recipients"
+            value={JSON.stringify(sendList.map((item) => ({ id: item.id, kind: item.kind })))}
+          />
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setMode("egyeni")}
+              className={cn("rounded-full border px-3 py-1 text-sm", mode === "egyeni" ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}
+            >
+              Egyéni
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("csoportos");
+                if (recipient) setSelectedIds([recipientKey(recipient)]);
+              }}
+              className={cn("rounded-full border px-3 py-1 text-sm", mode === "csoportos" ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}
+            >
+              Csoportos
+            </button>
+          </div>
+
+          {mode === "csoportos" ? (
+            <div className="grid gap-3">
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="rounded-full border px-3 py-1 text-xs hover:bg-muted" onClick={() => selectWhere((item) => item.kind === "ugyfel")}>Összes ügyfél</button>
+                <button type="button" className="rounded-full border px-3 py-1 text-xs hover:bg-muted" onClick={() => selectWhere((item) => item.statusId === "uj" || item.statusId === "egyeztetes")}>Csak aktív érdeklődők</button>
+                <button type="button" className="rounded-full border px-3 py-1 text-xs hover:bg-muted" onClick={() => selectWhere((item) => item.statusId === "ajanlat")}>Ajánlat kiküldve</button>
+                <button type="button" className="rounded-full border px-3 py-1 text-xs hover:bg-muted" onClick={() => selectWhere((item) => item.kind === "mentoralt")}>Összes mentorált</button>
+                <button type="button" className="rounded-full border px-3 py-1 text-xs hover:bg-muted" onClick={() => setSelectedIds([])}>Kijelölés törlése</button>
+              </div>
+              <label className="grid gap-1 text-sm font-medium">
+                Első N címzett
+                <Input
+                  type="number"
+                  min={1}
+                  value={limit}
+                  onChange={(event) => setLimit(event.target.value)}
+                  placeholder="Mind"
+                  className="h-9 font-normal"
+                />
+              </label>
+              <p className="text-sm font-medium">Kijelölve: {sendList.length} címzett</p>
+            </div>
+          ) : null}
 
           <div>
             <label className="text-sm font-medium" htmlFor="recipient-search">Címzett</label>
@@ -215,28 +308,37 @@ export function EmailStudio({
               {filtered.length === 0 ? (
                 <p className="px-3 py-3 text-sm text-muted-foreground">Nincs találat. Megadhatsz kézi e-mail címet is.</p>
               ) : (
-                filtered.map((item) => (
-                  <button
-                    key={`${item.kind}-${item.id}`}
-                    type="button"
-                    onClick={() => chooseRecipient(item)}
-                    className={cn(
-                      "flex w-full items-start justify-between gap-3 border-b px-3 py-2 text-left last:border-b-0",
-                      recipientId === item.id ? "bg-accent text-accent-foreground" : "hover:bg-muted",
-                    )}
-                  >
-                    <span>
-                      <span className="block text-sm font-medium">{item.name}</span>
-                      <span className="block text-xs text-muted-foreground">{item.email || "Nincs e-mail cím"}</span>
-                    </span>
-                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-foreground">{item.status}</span>
-                  </button>
-                ))
+                filtered.map((item) => {
+                  const checked = selectedIds.includes(recipientKey(item));
+                  const active = mode === "csoportos" ? checked : recipientId === item.id;
+                  return (
+                    <button
+                      key={`${item.kind}-${item.id}`}
+                      type="button"
+                      onClick={() => (mode === "csoportos" ? toggleRecipient(item) : chooseRecipient(item))}
+                      className={cn(
+                        "flex w-full items-start justify-between gap-3 border-b px-3 py-2 text-left last:border-b-0",
+                        active ? "bg-accent text-accent-foreground" : "hover:bg-muted",
+                      )}
+                    >
+                      <span className="flex items-start gap-2">
+                        {mode === "csoportos" ? (
+                          <input type="checkbox" readOnly checked={checked} className="mt-1" tabIndex={-1} />
+                        ) : null}
+                        <span>
+                          <span className="block text-sm font-medium">{item.name}</span>
+                          <span className="block text-xs text-muted-foreground">{item.email || "Nincs e-mail cím"}</span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-foreground">{item.status}</span>
+                    </button>
+                  );
+                })
               )}
             </div>
           </div>
 
-          <label className="grid gap-1 text-sm font-medium">
+          {mode === "egyeni" ? <label className="grid gap-1 text-sm font-medium">
             Kézi e-mail cím
             <Input
               value={manualEmail}
@@ -244,9 +346,9 @@ export function EmailStudio({
               placeholder="opcionalis@example.com"
               className="h-9 font-normal"
             />
-          </label>
+          </label> : null}
 
-          {recipient?.kind === "ugyfel" ? (
+          {mode === "egyeni" && recipient?.kind === "ugyfel" ? (
             <div>
               <p className="text-sm font-medium">Ajánlat csatolása</p>
               {recipientOffers.length === 0 ? (
@@ -315,11 +417,19 @@ export function EmailStudio({
             <Textarea value={body} onChange={(event) => setBody(event.target.value)} rows={12} className="font-normal" />
           </label>
 
-          <Button type="submit" className="h-10" disabled={!toEmail || !subject || !body}>
-            Küldés
+          <Button
+            type="submit"
+            className="h-10"
+            disabled={!subject || !body || (mode === "csoportos" ? sendList.length === 0 : !toEmail)}
+          >
+            {mode === "csoportos" ? `Küldés (${sendList.length} címzett)` : "Küldés"}
           </Button>
           <p className="text-xs text-muted-foreground">
-            {toEmail ? `Címzett: ${toEmail}` : "Válassz címzettet, vagy adj meg kézi e-mail címet."}
+            {mode === "csoportos"
+              ? `A megszólítás minden címzettnél a saját nevére cserélődik. Most ${draftName || "a minta címzett"} neve szerepel a levélben.`
+              : toEmail
+                ? `Címzett: ${toEmail}`
+                : "Válassz címzettet, vagy adj meg kézi e-mail címet."}
           </p>
         </form>
       </section>
@@ -355,17 +465,15 @@ export function EmailStudio({
           {busy ? "Az asszisztens ír…" : "Levél megírása a kérés alapján"}
         </Button>
 
-        {history.length > 0 ? (
-          <ul className="mt-4 space-y-1 text-xs text-muted-foreground">
-            {history.map((item, index) => (
-              <li key={`${item}-${index}`}>Kérés: {item}</li>
-            ))}
-          </ul>
-        ) : null}
-
         {suggestion ? (
           <div className="mt-4 rounded-2xl border bg-accent/60 p-4">
-            <p className="text-xs font-medium text-primary">Javasolt tárgy</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">Kérés: {activeRequest}</p>
+              <span className="rounded-full bg-white px-2 py-0.5 text-[11px] text-muted-foreground">
+                {suggestion.source === "local" ? "Beépített magyar sablonmotor" : "Élő AI"}
+              </span>
+            </div>
+            <p className="mt-3 text-xs font-medium text-primary">Javasolt tárgy</p>
             <p className="mt-1 font-medium">{suggestion.subject}</p>
             <p className="mt-3 text-xs font-medium text-primary">Javasolt szöveg</p>
             <p className="mt-1 whitespace-pre-wrap text-sm leading-6">{suggestion.body}</p>
@@ -384,6 +492,17 @@ export function EmailStudio({
         ) : (
           <p className="mt-4 text-sm text-muted-foreground">A javasolt tárgy és szöveg itt jelenik meg, és egy kattintással átemelhető a szerkesztőbe.</p>
         )}
+
+        {history.length > 1 ? (
+          <ul className="mt-4 space-y-2">
+            {history.slice(1).map((item) => (
+              <li key={`${item.request}-${item.subject}`} className="rounded-xl border px-3 py-2 text-sm">
+                <p className="text-xs text-muted-foreground">Kérés: {item.request}</p>
+                <p className="mt-1 font-medium">{item.subject}</p>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </section>
     </div>
   );

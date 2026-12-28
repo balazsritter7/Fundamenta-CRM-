@@ -23,7 +23,7 @@ npm run dev
 
 Az alkalmazás a [http://127.0.0.1:38471](http://127.0.0.1:38471) címen indul. A `prepare-db` létrehozza a SQLite fájlt (`prisma/dev.db`), és betölti a magyar mintaadatokat: 1 mentor, 3 mentorált, 13 ügyfél, ajánlatok, e-mailek, emlékeztetők, naptár, jogszabályok.
 
-A Grok Build előnézetben a belépést a Grok Bot azonosság adja. Helyben a néző szimulált. A CRM jogosultságokat a nézetváltóval lehet kipróbálni.
+Az alkalmazás belépési képernyő nélkül, közvetlenül a mentor nézettel nyílik meg. A CRM nézeteket a felületi szerepkörváltóval lehet váltani.
 
 ## PostgreSQL
 
@@ -65,4 +65,4 @@ Lejárt, e-mailes emlékeztetők: `POST /api/reminders/dispatch`.
 
 - A kalkulátor a 2026-os hirdetményekre épül, a szerződéskötéskor hatályos Fundamenta dokumentum az irányadó. A 100 hónapos Otthontervező módozat tanácsadói modellezés.
 - A THM becsült érték; a hivatalos referencia THM a hirdetményben szerepel.
-- A nézetváltó a bemutató jogosultságokat kapcsolja, nem helyettesíti a Grok Bot belépést.
+- A nézetváltó a bemutató mentor és mentorált nézeteket kapcsolja.

@@ -13,7 +13,6 @@ const cookieOptions = {
 
 export async function setViewRole(formData: FormData) {
   const ctx = await getViewContext();
-  if (!ctx.canSwitchView) return;
   const value = String(formData.get("view") ?? "mentor");
   const jar = await cookies();
   if (value === "mentor") {
@@ -28,7 +27,7 @@ export async function setViewRole(formData: FormData) {
 
 export async function setScope(formData: FormData) {
   const ctx = await getViewContext();
-  if (!ctx.canSwitchView || ctx.viewRole !== "mentor") return;
+  if (ctx.viewRole !== "mentor") return;
   const scope = String(formData.get("scope") ?? "csapat");
   const allowed =
     scope === "csapat" ||

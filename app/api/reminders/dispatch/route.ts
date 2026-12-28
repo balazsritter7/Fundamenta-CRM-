@@ -1,8 +1,12 @@
+import { requireIdentity } from "../../../../cursor/identity";
 import { deliverEmail } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
 import { getViewContext, ownerFilter } from "@/lib/session";
 
-export async function POST() {
+export async function POST(request: Request) {
+  const identity = await requireIdentity(request);
+  if (identity instanceof Response) return identity;
+
   const ctx = await getViewContext();
   const due = await prisma.reminder.findMany({
     where: {

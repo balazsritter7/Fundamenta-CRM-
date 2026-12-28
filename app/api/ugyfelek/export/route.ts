@@ -1,8 +1,12 @@
+import { requireIdentity } from "../../../../cursor/identity";
 import { toCsv } from "@/lib/csv";
 import { prisma } from "@/lib/prisma";
 import { getViewContext, ownerFilter } from "@/lib/session";
 
 export async function GET(request: Request) {
+  const identity = await requireIdentity(request);
+  if (identity instanceof Response) return identity;
+
   const ctx = await getViewContext();
   const url = new URL(request.url);
   if (url.searchParams.get("sablon") === "1") {

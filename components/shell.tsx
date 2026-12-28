@@ -28,7 +28,7 @@ const NAV = [
   { href: "/ugyfelek", label: "Ügyfelek", icon: Users },
   { href: "/kalkulator", label: "Kalkulátor", icon: Calculator },
   { href: "/ajanlatok", label: "Ajánlatok", icon: Calculator },
-  { href: "/emailek", label: "E-mailek", icon: Mail },
+  { href: "/emailek", label: "E-mail küldő", icon: Mail },
   { href: "/emlekeztetok", label: "Emlékeztetők", icon: Bell },
   { href: "/naptar", label: "Naptár", icon: CalendarDays },
   { href: "/torvenymodositasok", label: "Törvénymódosítások", icon: Scale },
@@ -40,7 +40,7 @@ export function Shell({ ctx, children }: { ctx: ViewContext; children: React.Rea
 
   return (
     <div className="app-shell min-h-dvh md:grid md:grid-cols-[16.5rem_minmax(0,1fr)]">
-      <aside className="no-print hidden bg-sidebar text-sidebar-foreground md:flex md:min-h-dvh md:flex-col">
+      <aside className="no-print hidden bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:overflow-y-auto">
         <SidebarBody ctx={ctx} pathname={pathname} />
       </aside>
       <div className="min-w-0">

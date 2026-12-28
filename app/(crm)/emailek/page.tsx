@@ -1,19 +1,27 @@
 import { saveTemplate } from "@/actions/emails";
-import { EmailComposer } from "@/components/email-composer";
+import { EmailStudio, type StudioOffer, type StudioRecipient } from "@/components/email-studio";
 import { PageHeader, Panel, Pill } from "@/components/chrome";
 import { Field } from "@/components/field";
 import { ScopeNote } from "@/components/scope-note";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { EMAIL_STATUSES, labelOf } from "@/lib/constants";
+import { CONTACT_STATUSES, EMAIL_STATUSES, labelOf } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
 import { mailConfigured } from "@/lib/mail";
-import { placeholderValues } from "@/lib/placeholders";
 import { prisma } from "@/lib/prisma";
 import { getViewContext, ownerFilter } from "@/lib/session";
 
-export const metadata = { title: "E-mailek" };
+export const metadata = { title: "E-mail küldő" };
+
+function offerBonus(snapshot: string) {
+  try {
+    const parsed = JSON.parse(snapshot) as { savings?: { bonus?: number; extraBonus?: number } };
+    return Math.round((parsed.savings?.bonus ?? 0) + (parsed.savings?.extraBonus ?? 0));
+  } catch {
+    return 0;
+  }
+}
 
 export default async function EmailsPage() {
   const ctx = await getViewContext();
@@ -27,7 +35,7 @@ export default async function EmailsPage() {
     prisma.contact.findMany({
       where: ownerFilter(ctx),
       orderBy: { name: "asc" },
-      select: { id: true, name: true, email: true },
+      select: { id: true, name: true, email: true, status: true, goal: true, city: true, notes: true },
     }),
     prisma.offer.findMany({
       where: ownerFilter(ctx),
@@ -43,38 +51,71 @@ export default async function EmailsPage() {
         expectedSavings: true,
         loanAmount: true,
         monthlyPayment: true,
+        snapshot: true,
       },
     }),
   ]);
 
+  const recipients: StudioRecipient[] = [
+    ...contacts.map((contact) => ({
+      id: contact.id,
+      kind: "ugyfel" as const,
+      name: contact.name,
+      email: contact.email,
+      status: labelOf(CONTACT_STATUSES, contact.status),
+      goal: contact.goal,
+      city: contact.city,
+      notes: contact.notes,
+    })),
+    ...ctx.mentees.map((mentee) => ({
+      id: mentee.id,
+      kind: "mentoralt" as const,
+      name: mentee.name,
+      email: mentee.email,
+      status: "Mentorált",
+      goal: mentee.title,
+      city: "",
+      notes: "",
+    })),
+  ];
+
+  const studioOffers: StudioOffer[] = offers.map((offer) => ({
+    id: offer.id,
+    contactId: offer.contactId,
+    title: offer.title,
+    product: offer.product,
+    monthlyDeposit: offer.monthlyDeposit,
+    termMonths: offer.termMonths,
+    bonus: offerBonus(offer.snapshot),
+    expectedSavings: offer.expectedSavings,
+    contractAmount: offer.contractAmount,
+    loanAmount: offer.loanAmount,
+    monthlyPayment: offer.monthlyPayment,
+  }));
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="E-mailek"
+        eyebrow="Fundamenta levelezés"
+        title="E-mail küldő"
         description={
           mailConfigured()
-            ? "A kimenő levelek Resend vagy SMTP kapcsolaton mennek ki."
-            : "Nincs beállított Resend vagy SMTP kulcs: a küldés szimulált, a napló ettől még teljes."
+            ? "A kimenő levelek Resend vagy SMTP kapcsolaton mennek ki. Az AI asszisztens a címzett és az ajánlat adataiból ír."
+            : "Nincs beállított levélküldő kulcs: a küldés szimulált, a napló ettől még teljes. Az AI asszisztens kulcs nélkül is magyar levelet ír."
         }
       />
       <ScopeNote ctx={ctx} />
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <Panel title="Új levél">
-          <EmailComposer
-            templates={templates}
-            contacts={contacts}
-            offers={offers}
-            defaults={{
-              values: placeholderValues({
-                contactName: "",
-                advisorName: ctx.actor.name,
-                advisorEmail: ctx.actor.email,
-                advisorPhone: ctx.actor.phone,
-              }),
-            }}
-          />
-        </Panel>
-        <Panel title="Napló">
+
+      <EmailStudio
+        recipients={recipients}
+        offers={studioOffers}
+        advisor={{ name: ctx.actor.name, email: ctx.actor.email, phone: ctx.actor.phone }}
+      />
+
+      <Panel title="Elküldött levelek naplója" description="A sikeres és a szimulált küldések is itt maradnak.">
+        {emails.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Még nincs elküldött levél.</p>
+        ) : (
           <ul className="divide-y">
             {emails.map((email) => (
               <li key={email.id} className="py-3">
@@ -82,7 +123,7 @@ export default async function EmailsPage() {
                   <div>
                     <p className="font-medium">{email.subject}</p>
                     <p className="text-sm text-muted-foreground">
-                      {email.contact?.name ?? email.toName} · {email.owner.name} · {formatDateTime(email.createdAt)}
+                      {email.contact?.name ?? email.toName} · {email.toEmail} · {email.owner.name} · {formatDateTime(email.createdAt)}
                     </p>
                   </div>
                   <Pill className={email.status === "elkuldve" ? "bg-emerald-100 text-emerald-950" : "bg-amber-100 text-amber-950"}>
@@ -93,11 +134,11 @@ export default async function EmailsPage() {
               </li>
             ))}
           </ul>
-        </Panel>
-      </div>
+        )}
+      </Panel>
 
       {ctx.canManageTeam ? (
-        <Panel title="Sablonok" description="A mentor szerkesztheti a csapat sablonjait.">
+        <Panel title="Mentett sablonok" description="A mentor szerkesztheti a csapat korábbi sablonjait.">
           <div className="grid gap-4 lg:grid-cols-2">
             {templates.map((template) => (
               <form key={template.id} action={saveTemplate} className="space-y-2 rounded-xl border p-3">
@@ -110,18 +151,7 @@ export default async function EmailsPage() {
             ))}
           </div>
         </Panel>
-      ) : (
-        <Panel title="Sablonok" description="A mentor által közzétett sablonok.">
-          <ul className="space-y-2 text-sm">
-            {templates.map((template) => (
-              <li key={template.id}>
-                <p className="font-medium">{template.name}</p>
-                <p className="text-muted-foreground">{template.subject}</p>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
+      ) : null}
     </div>
   );
 }

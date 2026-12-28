@@ -1,5 +1,6 @@
 import { deliverEmail } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
+import { CrmAccessError, getViewContext, ownerFilter } from "@/lib/session";
 import { getIdentity } from "../../../../cursor/identity";
 
 export async function POST(request: Request) {
@@ -8,12 +9,21 @@ export async function POST(request: Request) {
     return Response.json({ error: "unauthorized" }, { status: 401, headers: { "cache-control": "private, no-store" } });
   }
 
+  let ctx;
+  try {
+    ctx = await getViewContext();
+  } catch (error) {
+    const status = error instanceof CrmAccessError ? error.status : 403;
+    return Response.json({ error: "forbidden" }, { status, headers: { "cache-control": "private, no-store" } });
+  }
+
   const due = await prisma.reminder.findMany({
     where: {
       completed: false,
       emailNotify: true,
       emailSentAt: null,
       dueAt: { lte: new Date() },
+      ...ownerFilter(ctx),
     },
     include: { owner: true, contact: true },
   });
@@ -35,8 +45,4 @@ export async function POST(request: Request) {
   }
 
   return Response.json({ dispatched: results.length, results }, { headers: { "cache-control": "private, no-store" } });
-}
-
-export async function GET(request: Request) {
-  return POST(request);
 }

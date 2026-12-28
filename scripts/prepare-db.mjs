@@ -36,7 +36,7 @@ writeFileSync(generatedSchema, schema);
 
 const env = { DATABASE_URL: databaseUrl };
 run("npx", ["prisma", "generate", "--schema", generatedSchema], env);
-run("npx", ["prisma", "db", "push", "--schema", generatedSchema, "--skip-generate"], env);
+run("npx", ["prisma", "db", "push", "--schema", generatedSchema, "--skip-generate", "--accept-data-loss"], env);
 
 const seedMarker = postgres ? "postgres" : "sqlite";
 const shouldSeed = process.env.FUNDAMENTA_SKIP_SEED !== "1";

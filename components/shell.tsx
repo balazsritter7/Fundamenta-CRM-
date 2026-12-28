@@ -62,9 +62,11 @@ export function Shell({ ctx, children }: { ctx: ViewContext; children: React.Rea
               aria-label="Keresés"
             />
           </form>
-          <div className="hidden items-center gap-2 lg:flex">
-            <RoleSwitch key={`header-${ctx.viewRole}-${ctx.actor.id}`} ctx={ctx} selectId="view-switch-header" />
-          </div>
+          {ctx.canSwitchView ? (
+            <div className="hidden items-center gap-2 lg:flex">
+              <RoleSwitch key={`header-${ctx.viewRole}-${ctx.actor.id}`} ctx={ctx} selectId="view-switch-header" />
+            </div>
+          ) : null}
           <ThemeToggle />
         </header>
         <main className="px-4 py-6 md:px-8 md:py-8">{children}</main>
@@ -126,7 +128,9 @@ function SidebarBody({
         </span>
       </Link>
       <div className="px-3 pb-3">
-        <RoleSwitch key={`sidebar-${ctx.viewRole}-${ctx.actor.id}`} ctx={ctx} selectId="view-switch-sidebar" />
+        {ctx.canSwitchView ? (
+          <RoleSwitch key={`sidebar-${ctx.viewRole}-${ctx.actor.id}`} ctx={ctx} selectId="view-switch-sidebar" />
+        ) : null}
         {ctx.viewRole === "mentor" ? (
           <form action={setScope} className="mt-2">
             <NativeSelect

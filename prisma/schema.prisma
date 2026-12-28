@@ -17,6 +17,7 @@ model User {
   mentees   User[]   @relation("Team")
   phone     String   @default("")
   title     String   @default("")
+  identitySub String? @unique
   createdAt DateTime @default(now())
 
   contacts     Contact[]

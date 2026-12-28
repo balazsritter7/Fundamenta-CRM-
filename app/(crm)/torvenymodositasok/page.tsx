@@ -10,6 +10,7 @@ import { IMPACTS, REGULATION_CATEGORIES, impactTone, labelOf } from "@/lib/const
 import { formatDate, toDateInput } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 import { getViewContext } from "@/lib/session";
+import { safeHttpUrl } from "@/lib/urls";
 
 export const metadata = { title: "Törvénymódosítások" };
 
@@ -40,8 +41,8 @@ export default async function RegulationsPage() {
               <span className="text-sm text-muted-foreground">Hatálybalépés: {formatDate(item.effectiveDate)}</span>
             </div>
             <p className="text-sm leading-6">{item.body}</p>
-            {item.sourceUrl ? (
-              <a href={item.sourceUrl} className="mt-2 inline-block text-sm underline-offset-4 hover:underline" target="_blank" rel="noreferrer">
+            {safeHttpUrl(item.sourceUrl) ? (
+              <a href={safeHttpUrl(item.sourceUrl) ?? undefined} className="mt-2 inline-block text-sm underline-offset-4 hover:underline" target="_blank" rel="noreferrer">
                 Forrás
               </a>
             ) : null}

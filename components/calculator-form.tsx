@@ -190,10 +190,10 @@ export function CalculatorForm({ contacts, initialContactId }: { contacts: Conta
             <Row label="Betéti kamat" value={formatHuf(result.savings.depositInterest)} />
             <Row label="Számlanyitási díj" value={formatHuf(result.savings.openingFee)} />
             <Row label="Számlavezetési díj" value={formatHuf(result.savings.accountFees)} />
-            <Row label="Várható megtakarítás" value={formatHuf(result.savings.expectedSavings)} />
-            <Row label="Teljes szerződéses összeg" value={formatHuf(result.savings.totalContractAmount)} />
-            <Row label="Igényelhető hitelösszeg" value={formatHuf(result.loan.loanAmount)} />
-            <Row label="Havi törlesztőrészlet" value={formatHuf(result.loan.monthlyPayment)} />
+            <Row label="Várható megtakarítás" value={formatHuf(result.savings.expectedSavings)} emphasize />
+            <Row label="Teljes szerződéses összeg" value={formatHuf(result.savings.totalContractAmount)} emphasize />
+            <Row label="Igényelhető hitelösszeg" value={formatHuf(result.loan.loanAmount)} emphasize />
+            <Row label="Havi törlesztőrészlet" value={formatHuf(result.loan.monthlyPayment)} emphasize />
             {result.loan.bridgeMonthlyPayment ? (
               <Row label="Áthidaló havi teher" value={formatHuf(result.loan.bridgeMonthlyPayment)} />
             ) : null}
@@ -201,7 +201,7 @@ export function CalculatorForm({ contacts, initialContactId }: { contacts: Conta
             <Row label="Teljes visszafizetendő" value={formatHuf(result.loan.totalRepayment)} />
           </dl>
           {result.savings.warnings.length ? (
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+            <ul className="mt-3 list-disc space-y-1 rounded-xl bg-[#fef9c3] px-5 py-2 text-xs text-[#854d0e]">
               {result.savings.warnings.map((warning) => (
                 <li key={warning}>{warning}</li>
               ))}
@@ -256,11 +256,11 @@ export function CalculatorForm({ contacts, initialContactId }: { contacts: Conta
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, emphasize }: { label: string; value: string; emphasize?: boolean }) {
   return (
-    <div className="rounded-xl bg-muted/60 px-3 py-2">
+    <div className={emphasize ? "rounded-xl bg-accent px-3 py-2" : "rounded-xl bg-muted/60 px-3 py-2"}>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-medium">{value}</dd>
+      <dd className={emphasize ? "font-medium text-primary" : "font-medium"}>{value}</dd>
     </div>
   );
 }

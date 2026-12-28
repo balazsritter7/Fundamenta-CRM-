@@ -89,11 +89,11 @@ export function statusTone(status: string) {
     case "tervezet":
       return "bg-sky-100 text-sky-950 dark:bg-sky-950 dark:text-sky-100";
     case "egyeztetes":
-    case "elkuldve":
       return "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100";
     case "ajanlat":
     case "megtekintve":
-      return "bg-violet-100 text-violet-950 dark:bg-violet-950 dark:text-violet-100";
+      return "bg-[#fdf2f2] text-[#b91818] dark:bg-[#3a2222] dark:text-[#fee2e2]";
+    case "elkuldve":
     case "szerzodes":
     case "elfogadva":
     case "aktiv":
@@ -111,7 +111,7 @@ export function impactTone(impact: string) {
     case "kritikus":
       return "bg-red-100 text-red-950 dark:bg-red-950 dark:text-red-100";
     case "fontos":
-      return "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100";
+      return "bg-[#fef9c3] text-[#854d0e] dark:bg-[#422006] dark:text-[#fde68a]";
     default:
       return "bg-sky-100 text-sky-950 dark:bg-sky-950 dark:text-sky-100";
   }
@@ -124,6 +124,6 @@ export function priorityTone(priority: string) {
     case "alacsony":
       return "bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-200";
     default:
-      return "bg-emerald-100 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100";
+      return "bg-muted text-foreground";
   }
 }

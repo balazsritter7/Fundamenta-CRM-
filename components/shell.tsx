@@ -167,8 +167,8 @@ function SidebarBody({
               className={cn(
                 "flex items-center gap-2 rounded-lg px-3 py-2 text-sm",
                 active
-                  ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                  : "text-sidebar-foreground/80 hover:bg-sidebar-accent/80 hover:text-sidebar-accent-foreground",
+                  ? "bg-primary text-primary-foreground"
+                  : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
               )}
             >
               <Icon className="size-4" />

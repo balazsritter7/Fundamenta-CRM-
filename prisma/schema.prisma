@@ -1,0 +1,198 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  role      String
+  managerId String?
+  manager   User?    @relation("Team", fields: [managerId], references: [id], onDelete: SetNull)
+  mentees   User[]   @relation("Team")
+  phone     String   @default("")
+  title     String   @default("")
+  createdAt DateTime @default(now())
+
+  contacts     Contact[]
+  offers       Offer[]
+  emails       EmailMessage[]
+  reminders    Reminder[]
+  events       CalendarEvent[]
+  activities   Activity[]
+  regulations  Regulation[]
+}
+
+model Contact {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @default("")
+  phone         String   @default("")
+  city          String   @default("")
+  source        String   @default("")
+  tags          String   @default("")
+  notes         String   @default("")
+  status        String   @default("uj")
+  goal          String   @default("")
+  monthlyIncome Int      @default(0)
+  searchText    String   @default("")
+  ownerId       String
+  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  offers     Offer[]
+  emails     EmailMessage[]
+  reminders  Reminder[]
+  events     CalendarEvent[]
+  activities Activity[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Offer {
+  id              String   @id @default(cuid())
+  title           String
+  status          String   @default("tervezet")
+  product         String
+  contactId       String
+  contact         Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  ownerId         String
+  owner           User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  monthlyDeposit  Int
+  termMonths      Int
+  contractCount   Int      @default(1)
+  contractAmount  Int      @default(0)
+  expectedSavings Int      @default(0)
+  loanAmount      Int      @default(0)
+  monthlyPayment  Int      @default(0)
+  snapshot        String   @default("{}")
+  notes           String   @default("")
+  sentAt          DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  emails    EmailMessage[]
+  reminders Reminder[]
+  activities Activity[]
+
+  @@index([ownerId])
+  @@index([contactId])
+  @@index([status])
+}
+
+model EmailTemplate {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  subject   String
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model EmailMessage {
+  id         String   @id @default(cuid())
+  toEmail    String
+  toName     String   @default("")
+  subject    String
+  body       String
+  status     String
+  templateId String?
+  contactId  String?
+  contact    Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  offerId    String?
+  offer      Offer?   @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  ownerId    String
+  owner      User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  error      String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([ownerId])
+  @@index([contactId])
+  @@index([createdAt])
+}
+
+model Reminder {
+  id          String    @id @default(cuid())
+  title       String
+  notes       String    @default("")
+  dueAt       DateTime
+  priority    String    @default("normal")
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+  emailNotify Boolean   @default(false)
+  emailSentAt DateTime?
+  contactId   String?
+  contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  offerId     String?
+  offer       Offer?    @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  ownerId     String
+  owner       User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([ownerId])
+  @@index([dueAt])
+  @@index([completed])
+}
+
+model CalendarEvent {
+  id        String   @id @default(cuid())
+  title     String
+  kind      String
+  startsAt  DateTime
+  endsAt    DateTime?
+  location  String   @default("")
+  notes     String   @default("")
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+
+  @@index([ownerId])
+  @@index([startsAt])
+}
+
+model Regulation {
+  id            String   @id @default(cuid())
+  title         String
+  summary       String
+  body          String   @default("")
+  category      String
+  impact        String
+  sourceUrl     String   @default("")
+  effectiveDate DateTime
+  published     Boolean  @default(true)
+  authorId      String
+  author        User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([effectiveDate])
+  @@index([category])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  kind      String
+  body      String
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  offerId   String?
+  offer     Offer?   @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([contactId, createdAt])
+  @@index([offerId, createdAt])
+}

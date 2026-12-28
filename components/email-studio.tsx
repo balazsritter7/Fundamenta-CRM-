@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { sendEmail, sendGroupEmails } from "@/actions/emails";
 import { Button } from "@/components/ui/button";
@@ -78,6 +78,7 @@ export function EmailStudio({
   const [body, setBody] = useState("");
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [activeRequest, setActiveRequest] = useState("");
   const [history, setHistory] = useState<Exchange[]>([]);
@@ -167,8 +168,10 @@ export function EmailStudio({
   }
 
   async function askAi(action: (typeof AI_ACTIONS)[number]["id"] | "custom") {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     const requestLabel = prompt.trim() || AI_ACTIONS.find((item) => item.id === action)?.label || "Levéljavaslat";
+    const rewrite = action !== "draft" && action !== "custom";
     setBusy(true);
     try {
       const response = await fetch("/api/ai-email", {
@@ -176,9 +179,9 @@ export function EmailStudio({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           action,
-          prompt,
-          subject,
-          body,
+          prompt: rewrite ? "" : prompt,
+          subject: rewrite ? (suggestion?.subject || subject) : subject,
+          body: rewrite ? (suggestion?.body || body) : body,
           recipient: {
             name: previewRecipient?.name ?? "Ügyfelünk",
             email: mode === "csoportos" ? (previewRecipient?.email ?? "") : toEmail,
@@ -206,6 +209,7 @@ export function EmailStudio({
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Az asszisztens most nem elérhető.");
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
